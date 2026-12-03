@@ -1,5 +1,4 @@
 import csv
-import os
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
@@ -7,7 +6,7 @@ from datetime import datetime, timedelta
 CSV_URL = "https://google.com"
 
 req = urllib.request.urlopen(CSV_URL)
-lines = [line.decode("utf-8") for line in req.readlines()]
+lines = [line.decode("utf-8-sig") for line in req.readlines()]
 reader = csv.DictReader(lines)
 
 tv = ET.Element("tv", {"generator-info-name": "TL+ Santa Ana EPG"})
@@ -17,12 +16,15 @@ disp.text = "TL+ Santa Ana"
 
 html_rows = []
 
-for row in reader:
-    if not row.get("title"):
-        continue
+for raw_row in reader:
+    row = {k.strip().lower(): (v.strip() if v else "") for k, v in raw_row.items() if k}
 
-    start_str = row["start_XMLTV"].strip()
-    end_str = row["end_XMLTV"].strip()
+    titulo = row.get("title")
+    start_str = row.get("start xmltv") or row.get("start_xmltv")
+    end_str = row.get("end xmltv") or row.get("end_xmltv")
+
+    if not titulo or not start_str or not end_str:
+        continue
 
     s_dt = datetime.strptime(start_str[:14], "%Y%m%d%H%M%S")
     e_dt = datetime.strptime(end_str[:14], "%Y%m%d%H%M%S")
@@ -36,22 +38,21 @@ for row in reader:
         "channel": "TLPlusSantaAna.sv"
     })
     t = ET.SubElement(prog, "title", {"lang": "es"})
-    t.text = row["title"].strip()
+    t.text = titulo
 
-    if row.get("desc"):
+    desc = row.get("desc")
+    if desc:
         d = ET.SubElement(prog, "desc", {"lang": "es"})
-        d.text = row["desc"].strip()
+        d.text = desc
 
-    if row.get("category"):
+    cat = row.get("category")
+    if cat:
         c = ET.SubElement(prog, "category", {"lang": "es"})
-        c.text = row["category"].strip()
+        c.text = cat
 
-    fecha = row.get("date", "")
-    inicio = row.get("start_time", "")
-    fin = row.get("stop_time", "")
-    titulo = row["title"].strip()
-    desc = row.get("desc", "").strip()
-    cat = row.get("category", "").strip()
+    fecha = row.get("date") or s_dt.strftime("%Y-%m-%d")
+    inicio = row.get("start time") or row.get("start_time") or s_dt.strftime("%H:%M")
+    fin = row.get("stop time") or row.get("stop_time") or e_dt.strftime("%H:%M")
 
     html_rows.append(
         f"<tr><td>{fecha}</td><td>{inicio} - {fin}</td>"
