@@ -1,74 +1,32 @@
-import csv
-import urllib.request
-import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta
-import html
+name: Actualizar EPG TL+ Santa Ana
 
-CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRT5TPYT6zVNCyiHNueVcZqyVaIgmXbuDtUiuPicsjxjhreXSR0J7f9uvrWAp4qsEinIj9x13cHZmjL/pub?gid=0&single=true&output=csv"
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
 
-response = urllib.request.urlopen(CSV_URL)
-lines = [line.decode('utf-8') for line in response.readlines()]
-reader = csv.DictReader(lines)
+permissions:
+  contents: write
 
-tv = ET.Element("tv", {"generator-info-name": "TL+ Santa Ana EPG"})
-channel = ET.SubElement(tv, "channel", {"id": "TLPlusSantaAna.sv"})
-disp = ET.SubElement(channel, "display-name", {"lang": "es"})
-disp.text = "TL+ Santa Ana"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
 
-html_rows = []
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
-for row in reader:
-    if not row.get("title"):
-        continue
-    
-    start_str = row["start_XMLTV"].strip()
-    end_str = row["end_XMLTV"].strip()
-    
-    # Corrige automáticamente si el programa cruza la medianoche (00:00 o 00:30)
-    s_dt = datetime.strptime(start_str[:14], "%Y%m%d%H%M%S")
-    e_dt = datetime.strptime(end_str[:14], "%Y%m%d%H%M%S")
-    if e_dt <= s_dt:
-        e_dt += timedelta(days=1)
-        end_str = e_dt.strftime("%Y%m%d%H%M%S") + start_str[14:]
+      - name: Ejecutar script EPG
+        run: python generar_epg.py
 
-    prog = ET.SubElement(tv, "programme", {
-        "start": start_str,
-        "stop": end_str,
-        "channel": row["channel_id"].strip()
-    })
-    
-    t = ET.SubElement(prog, "title", {"lang": "es"})
-    t.text = row["title"].strip()
-    
-    if row.get("desc"):
-        d = ET.SubElement(prog, "desc", {"lang": "es"})
-        d.text = row["desc"].strip()
-        
-    if row.get("category"):
-        c = ET.SubElement(prog, "category", {"lang": "es"})
-        c.text = row["category"].strip()
-
-    html_rows.append(f"<tr><td>{html.escape(row['date'])}</td><td>{html.escape(row['start_time'])} - {html.escape(row['stop_time'])}</td><td><strong>{html.escape(row['title'])}</strong></td><td>{html.escape(row['desc'])}</td><td>{html.escape(row['category'])}</td></tr>")
-
-# Guardar XMLTV
-ET.indent(tv, space="  ")
-tree = ET.ElementTree(tv)
-tree.write("guide.xml", encoding="utf-8", xml_declaration=True)
-
-# Guardar HTML para iptv-org/epg
-html_content = f"""<!DOCTYPE html>
-<html lang="es">
-<head><meta charset="UTF-8"><title>Guía EPG - TL+ Santa Ana</title></head>
-<body>
-<h1>Programación TL+ Santa Ana (TLPlusSantaAna.sv)</h1>
-<table border="1">
-<thead><tr><th>Fecha</th><th>Horario</th><th>Programa</th><th>Descripción</th><th>Categoría</th></tr></thead>
-<tbody>
-{''.join(html_rows)}
-</tbody>
-</table>
-</body>
-</html>"""
-
-with open("index.html", "w", encoding="utf-8") as f:
-    f.write(html_content)
+      - name: Guardar archivos generados
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add guide.xml index.html
+          git commit -m "Actualizar EPG" || exit 0
+          git push
