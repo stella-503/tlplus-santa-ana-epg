@@ -3,7 +3,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 
-CSV_URL = "https://google.com"
+CSV_URL = "https://docs.google.com/spreadsheets/d/1ilgLVOGbNTCyg8yPtaA5wOUCtIuBlaFlCuVth4JeiyM/export?format=csv&gid=0"
 
 req_obj = urllib.request.Request(CSV_URL, headers={"User-Agent": "Mozilla/5.0"})
 req = urllib.request.urlopen(req_obj)
