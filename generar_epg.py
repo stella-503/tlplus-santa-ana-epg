@@ -5,9 +5,10 @@ from datetime import datetime, timedelta
 
 CSV_URL = "https://google.com"
 
-req = urllib.request.urlopen(CSV_URL)
+req_obj = urllib.request.Request(CSV_URL, headers={"User-Agent": "Mozilla/5.0"})
+req = urllib.request.urlopen(req_obj)
 lines = [line.decode("utf-8-sig") for line in req.readlines()]
-reader = csv.DictReader(lines)
+reader = csv.reader(lines)
 
 tv = ET.Element("tv", {"generator-info-name": "TL+ Santa Ana EPG"})
 channel = ET.SubElement(tv, "channel", {"id": "TLPlusSantaAna.sv"})
@@ -15,14 +16,20 @@ disp = ET.SubElement(channel, "display-name", {"lang": "es"})
 disp.text = "TL+ Santa Ana"
 
 html_rows = []
-headers_vistos = reader.fieldnames or []
+filas = list(reader)
 
-for raw_row in reader:
-    row = {k.strip().lower().replace("_", " "): (v.strip() if v else "") for k, v in raw_row.items() if k}
+for idx, cols in enumerate(filas):
+    if idx == 0 or len(cols) < 10:
+        continue
 
-    titulo = row.get("title")
-    start_str = row.get("start xmltv")
-    end_str = row.get("end xmltv")
+    fecha = cols[2].strip()
+    inicio = cols[3].strip()
+    fin = cols[4].strip()
+    titulo = cols[5].strip()
+    desc = cols[6].strip()
+    cat = cols[7].strip()
+    start_str = cols[8].strip()
+    end_str = cols[9].strip()
 
     if not titulo or not start_str or not end_str:
         continue
@@ -41,19 +48,13 @@ for raw_row in reader:
     t = ET.SubElement(prog, "title", {"lang": "es"})
     t.text = titulo
 
-    desc = row.get("desc")
     if desc:
         d = ET.SubElement(prog, "desc", {"lang": "es"})
         d.text = desc
 
-    cat = row.get("category")
     if cat:
         c = ET.SubElement(prog, "category", {"lang": "es"})
         c.text = cat
-
-    fecha = row.get("date") or s_dt.strftime("%Y-%m-%d")
-    inicio = row.get("start time") or s_dt.strftime("%H:%M")
-    fin = row.get("stop time") or e_dt.strftime("%H:%M")
 
     html_rows.append(
         f"<tr><td>{fecha}</td><td>{inicio} - {fin}</td>"
@@ -64,16 +65,11 @@ ET.indent(tv, space="  ")
 tree = ET.ElementTree(tv)
 tree.write("guide.xml", encoding="utf-8", xml_declaration=True)
 
-aviso = ""
-if not html_rows:
-    aviso = f"<p><strong>Columnas detectadas en el CSV:</strong> {headers_vistos}</p>"
-
 html_content = f"""<!DOCTYPE html>
 <html lang="es">
 <head><meta charset="UTF-8"><title>Guia EPG - TL+ Santa Ana</title></head>
 <body>
 <h1>Programacion TL+ Santa Ana (TLPlusSantaAna.sv)</h1>
-{aviso}
 <table border="1">
 <thead><tr><th>Fecha</th><th>Horario</th><th>Programa</th><th>Descripcion</th><th>Categoria</th></tr></thead>
 <tbody>
