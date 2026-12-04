@@ -31,11 +31,15 @@ for idx, cols in enumerate(filas):
     start_str = cols[8].strip()
     end_str = cols[9].strip()
 
-    if not titulo or not start_str or not end_str:
+    if not titulo or len(start_str) < 14 or len(end_str) < 14:
         continue
 
-    s_dt = datetime.strptime(start_str[:14], "%Y%m%d%H%M%S")
-    e_dt = datetime.strptime(end_str[:14], "%Y%m%d%H%M%S")
+    try:
+        s_dt = datetime.strptime(start_str[:14], "%Y%m%d%H%M%S")
+        e_dt = datetime.strptime(end_str[:14], "%Y%m%d%H%M%S")
+    except ValueError:
+        continue
+
     if e_dt <= s_dt:
         e_dt += timedelta(days=1)
         end_str = e_dt.strftime("%Y%m%d%H%M%S") + start_str[14:]
